@@ -2,6 +2,22 @@
 
 GG Benchmarking helps your AI coding agent find what’s slowing down your app and check whether a fix actually worked.
 
+## Performance comparison
+
+| Test | Without GG Benchmarking | With GG Benchmarking | Improvement |
+| --- | ---: | ---: | ---: |
+| Agent time from question to answer | 37.3 s | **20.3 s** | 46% less time |
+| Agent tool calls | 3.25 | **2.00** | 38% fewer |
+| Agent tokens | 55,333 | **41,825** | 24% fewer |
+| 20 browser actions vs. Playwright | 668 ms | **330 ms** | 2× as fast |
+| 20 browser actions vs. individual GG Browser calls | 1,171 ms | **330 ms** | 3.5× as fast |
+
+**Agent test:** Averages from eight Codex sessions, four with GG Benchmarking and four without. The tasks were checking cart prices and comparing inventory exports. Token counts include input, cached input and output.
+
+**Separate browser test:** Median times over 20 runs per tool, each filling in and submitting ten items. We timed only the actions, not browser startup or agent thinking time. Results vary by task and machine.
+
+## How it works
+
 You can ask in plain English:
 
 > Exporting my inventory takes too long. Find out why, speed it up, and show me how much time I’m saving. Make sure the file still contains the same data.
@@ -13,14 +29,6 @@ Instead of writing a new timing script, your agent can use GG Benchmarking to:
 3. **Check the fix.** Repeat the export with the same data, compare the times and check that the output still matches.
 
 If the times vary too much to tell whether the fix helped, your agent can say so instead of calling one lucky run a win.
-
-## How much time did it save?
-
-**Getting an answer took 46% less time.** In a small test, Codex took an average of **20.3 seconds** with GG Benchmarking, down from **37.3 seconds** without it. We timed everything from the question to the final answer across eight sessions on two tasks: checking cart prices and comparing inventory exports.
-
-**Browser actions ran 2× as fast as Playwright and 3.5× as fast as individual GG Browser calls.** In a separate test, filling in and submitting ten items took **330 ms** with GG Benchmarking, **668 ms** with Playwright and **1,171 ms** with individual calls.
-
-Those are the middle times over 20 runs per tool. We timed only the 20 browser actions, not opening the browser or waiting for the agent to think. Results will vary by task and machine.
 
 ## Get started with GG Coder
 
