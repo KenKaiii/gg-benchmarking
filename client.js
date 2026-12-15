@@ -11,7 +11,7 @@
   const H = window.__benchH;
   // rAF stops while the window is hidden or covered: never wait on it alone.
   const raf = () => new Promise((r) => (requestAnimationFrame(() => r()), setTimeout(r, 100)));
-  const post = (p, body) => fetch(base + p, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "text/plain" } });
+  const post = (p, body) => fetch(base + p, { method: "POST", body, headers: { "content-type": "text/plain" } });
   let mouse = null;
 
   // Synthetic input (no OS events here): the same event sequence a browser fires, in-page.
@@ -88,12 +88,41 @@
     return document.scrollingElement || document.documentElement;
   }
 
+  const controls = {
+    async focus(sel) {
+      await H.point(sel, 10000);
+      H.find(sel).focus();
+    },
+    async fill(sel, text) {
+      await controls.focus(sel);
+      const el = H.find(sel);
+      if ("value" in el) el.value = "";
+      else el.textContent = "";
+      insert(document.activeElement, text);
+    },
+    async type(sel, text, { delay = 0 } = {}) {
+      if (sel !== undefined) await controls.focus(sel);
+      for (const ch of text) {
+        await press(ch === "\n" ? "Enter" : ch);
+        if (delay) await new Promise((r) => setTimeout(r, delay));
+      }
+    },
+    async press(sel, key) {
+      if (sel !== undefined) await controls.focus(sel);
+      await press(key);
+    },
+    async click(sel, options = {}) {
+      const p = await H.point(sel, options.timeout || 10000, options.force);
+      await clickAt(p.x, p.y, options.clickCount || 1);
+    },
+    async waitFor(sel, { timeout = 30000 } = {}) {
+      await H.until(() => H.visible(H.find(sel)), timeout, sel);
+    },
+  };
   const ops = {
     eval: (c) => (0, eval)(c.expr),
-    async click(c) {
-      const p = await H.point(c.sel, c.timeout || 10000, c.force);
-      await clickAt(p.x, p.y, c.clickCount || 1);
-    },
+    batch: (c) => ops.eval({ expr: `(${c.fn})` })(controls, c.arg),
+    click: (c) => controls.click(c.sel, c),
     async hover(c) {
       const p = await H.point(c.sel, c.timeout || 10000, c.force);
       const el = document.elementFromPoint(p.x, p.y) || document.body;
@@ -106,17 +135,10 @@
       if (el) fire(el, "mousemove", { clientX: c.x, clientY: c.y });
       mouse = { x: c.x, y: c.y };
     },
-    async focus(c) {
-      await H.point(c.sel, c.timeout || 10000);
-      H.find(c.sel).focus();
-    },
-    async type(c) {
-      for (const ch of c.text) {
-        await press(ch === "\n" ? "Enter" : ch);
-        if (c.delay) await new Promise((r) => setTimeout(r, c.delay));
-      }
-    },
-    press: (c) => press(c.key),
+    focus: (c) => controls.focus(c.sel),
+    fill: (c) => controls.fill(c.sel, c.text),
+    type: (c) => controls.type(c.sel, c.text, c),
+    press: (c) => controls.press(c.sel, c.key),
     insertText: (c) => insert(document.activeElement, c.text),
     async wheel(c) {
       const p = c.sel ? await H.point(c.sel, 10000) : mouse || { x: innerWidth / 2, y: innerHeight / 2 };
@@ -136,10 +158,15 @@
   };
 
   async function loop(id) {
+    let body;
     for (;;) {
       let cmd;
       try {
-        const r = await fetch(base + "/poll?id=" + id, { cache: "no-store" });
+        const pending = body;
+        body = undefined;
+        const r = pending
+          ? await post("/result?next", pending)
+          : await fetch(base + "/poll?id=" + id, { cache: "no-store" });
         if (r.status === 410) return;
         if (r.status !== 200) continue;
         cmd = await r.json();
@@ -155,18 +182,14 @@
       } catch (e) {
         msg = { id, cmd: cmd.id, error: String((e && e.message) || e) };
       }
-      let body;
       try {
         body = JSON.stringify(msg);
       } catch {
         body = JSON.stringify({ id, cmd: cmd.id, error: "result is not JSON-serializable (return plain data, not DOM nodes)" });
       }
-      try {
-        await fetch(base + "/result", { method: "POST", body, headers: { "content-type": "text/plain" } });
-      } catch {}
     }
   }
-  post("/hello", { href: location.href, ua: navigator.userAgent, at: performance.now() })
+  post("/hello", JSON.stringify({ href: location.href, ua: navigator.userAgent, at: performance.now() }))
     .then((r) => r.json())
     .then((r) => loop(r.id))
     .catch(() => {});

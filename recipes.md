@@ -178,6 +178,29 @@ export default {cases:[
 - Page operations include `goto`, `click`, `type`, `fill`, `press`, `hover`, `scroll`, `waitFor`, `eval`, `reload`, `textContent`, `locator`, `mouse.wheel` and `keyboard.type`. Wait for a meaningful visible state rather than a fixed delay. Confirm actual behavior independently of the clock.
 - Electron uses local `node_modules/electron` or `exe`. Without `action`, each observation launches to `ready`; with one, a window is reused. Tauri/Electrobun `webview` requires a trusted local dev-only page loading `<script src="http://127.0.0.1:47615/client.js"></script>` when benching. Never ship this bridge or loosen production CSP. Omit `cmd` to attach to an already instrumented app. Webview events are synthetic; don't compare absolute numbers across drivers.
 
+### Tauri and Electrobun: fewer trips between the runner and the window
+
+In a `webview` case, `fill`, `type` and `press` with selectors each use one command, including through a locator. Existing actions get this automatically. To run a sequence in one trip, use `page.batch` inside `webview.action`:
+
+```js
+const search = {
+  name: 'desktop-search',
+  webview: {
+    ready: '#q',
+    before: p => p.reload(),
+    action: p => p.batch(async (ui, query) => {
+      await ui.fill('#q', query);
+      await ui.click('#search');
+      await ui.waitFor('#results .match');
+      return document.querySelector('#results .match').textContent;
+    }, 'Blue mug'),
+  },
+  check: text => text.trim() === 'Blue mug',
+};
+```
+
+Like `evaluate`, the callback runs inside the page. Pass data as the second argument, not through a closure. Use JSON-compatible inputs and results. `ui` supports `focus`, `fill`, `type`, `press`, `click` and `waitFor` (visible selector). Await each step. Keep the same waits and output checks on both sides, including any frame checks. The case timeout applies to the entire batch. Keep navigation outside it: a replaced document ends the batch without replaying completed actions.
+
 ## Profiling and confirmation
 
 `-P` profiles additional work: V8 for `fn`, page JavaScript for browser/Electron, main-process inspector for supported Electron builds, Node/Bun CPU profiles or Python cProfile for commands, and native `sample`/`perf` where available. `serve` can expose server hotspots. Source maps help locate original code. Native sampling may miss short programs; Python isolated mode may ignore profiling hooks. Check profile notes. `self` is local CPU time; `total` includes callees. Wall time far above CPU suggests waiting: inspect marks and spans.
