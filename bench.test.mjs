@@ -397,3 +397,117 @@ test('clock quantization is not an outlier and large deviations are kept',async(
   assert.equal(s.max,50);
   assert.equal(summarize([1,1,1,99]).outliers,null);
 });
+
+function agent(cwd, ...args) {
+  const r = spawnSync(process.execPath,[cli,'agent',...args],{cwd,encoding:'utf8',timeout:15000});
+  assert.ifError(r.error);
+  return r;
+}
+
+test('agent discovery suggests local targets without running project code or saving reports', t => {
+  const {cwd}=project(t,good);
+  const write=(name,data)=>fs.writeFileSync(path.join(cwd,name),data);
+  write('package.json',JSON.stringify({scripts:{dev:'node unsafe.mjs'}}));
+  const sideEffect=`import fs from 'node:fs';fs.writeFileSync('side-effect','1');\n`;
+  write('bench.config.mjs',sideEffect+`export default {cases:[{name:'startup',fn:()=>1}]}`);
+  write('unsafe.mjs',sideEffect+'export function search(){}');
+  const r=agent(cwd);
+  assert.equal(r.status,0,r.stderr);
+  assert.match(r.stdout,/startup/);
+  assert.match(r.stdout,/unsafe.mjs: search/);
+  assert.match(r.stdout,/agent page/);
+  assert.equal(fs.existsSync(path.join(cwd,'side-effect')),false);
+  assert.equal(fs.existsSync(path.join(cwd,'.bench')),false);
+});
+
+test('agent automatically preserves the first eligible reference and compares without touching base', t => {
+  const {cwd,run,read,config,file}=project(t,timed('work',100));
+  const args=['run','work','-n','20'];
+  assert.equal(run('-n','20','--save','base').status,0);
+  const original=read('base');
+  assert.equal(run('agent',...args,'--ci').status,1);
+  const first=agent(cwd,...args);
+  assert.equal(first.status,0,first.stderr);
+  assert.match(first.stdout,/baseline saved/);
+  const id=first.stdout.match(/agent-[a-f0-9]+/)[0];
+  const raw=read(id);
+  assert.ok(raw);
+  config(timed('work',60));
+  const after=agent(cwd,...args);
+  assert.equal(after.status,0,after.stderr);
+  assert.match(after.stdout,/100ms → 60.0ms · -40.0% .* faster/);
+  assert.ok(after.stdout.includes(id));
+  assert.ok(after.stdout.length<400);
+  config(timed('work',125));
+  assert.equal(run('agent',...args,'--ci').status,1);
+  config(`{name:'work',fn:()=>2}`);
+  assert.match(agent(cwd,...args).stdout,/OUTPUT MISMATCH/);
+  assert.equal(read(id),raw);
+  assert.equal(read('base'),original);
+  fs.writeFileSync(file(id),'corrupt');
+  assert.equal(agent(cwd,...args).status,2);
+  assert.equal(read(id),'corrupt');
+});
+
+test('agent retains suite checks, limits and bottleneck evidence without promoting invalid cases',t=>{
+  const {cwd,config}=project(t,instrumented);
+  const result=agent(cwd,'run','-n','12');
+  assert.equal(result.status,1);
+  assert.match(result.stdout,/longest span: work/);
+  assert.match(result.stdout,/FAIL cost: 42/);
+  config(good,`check:'node -e "process.exit(1)"'`);
+  assert.match(agent(cwd,'run','-n','10').stdout,/Suite check FAILED/);
+  config(good);
+  for(const args of [['-n','3'],['-q','-n','12'],['--no-compare','-n','10']])
+    assert.match(agent(cwd,'run',...args).stdout,/no baseline saved/);
+  assert.deepEqual(fs.readdirSync(path.join(cwd,'.bench')).sort(),['.gitignore','last.json']);
+});
+
+test('agent fn interleaves each size in one report, prepares fixtures once and compares actual outputs', t => {
+  const {cwd,read,run}=project(t,'invalid unrelated config');
+  const module=`import {performance} from 'node:perf_hooks'; import fs from 'node:fs';
+    let clock=0; performance.now=()=>++clock;
+    export function input(size){fs.appendFileSync('setups','x'); clock+=1000; return {size}}
+    export function a({size}){fs.appendFileSync('calls','a');clock+=size-1;return [size]}
+    export function b({size}){fs.appendFileSync('calls','b');clock+=size/2-1;return [size]}
+    export function wrong({size}){return [String(size)]}
+    export function empty(){}
+  `;
+  fs.writeFileSync(path.join(cwd,'job.mjs'),module);
+  const fn=['agent','fn','job.mjs'];
+  const options=['--fixture','input','--sizes','20,100','--warmup','2','-n','12'];
+  const result=run(...fn,'a','b',...options);
+  assert.equal(result.status,0,result.stderr);
+  const rows=JSON.parse(read('last-ab')).cases;
+  assert.deepEqual(rows.map(r=>r.stats.p50),[20,10,100,50]);
+  assert.deepEqual(rows.map(r=>r.compare?.before),[undefined,20,undefined,100]);
+  assert.equal(rows[3].compare.pct,-50);
+  assert.ok(rows.every(r=>r.warmup===2 && r.check.pass===12 && r.stats.n===12));
+  assert.equal(fs.readFileSync(path.join(cwd,'setups'),'utf8'),'xxxx');
+  const calls=fs.readFileSync(path.join(cwd,'calls'),'utf8');
+  assert.equal(calls.length,56);
+  for(const start of [4,32])for(let i=start;i<start+24;i+=2)assert.match(calls.slice(i,i+2),/ab|ba/);
+  assert.equal(run(...fn,'a','wrong',...options).status,1);
+  assert.equal(run(...fn,'empty','-n','10').status,1);
+  for (const args of [['missing'],['a','--sizes','1,1'],['a','--warmup','-1'],['a','--sizes','1..1000']])
+    assert.equal(run(...fn,...args).status,2);
+  assert.equal(read('base'),null);
+});
+
+test('agent ab summarizes commands including output failures, and URL shortcuts require loopback', t=>{
+  const {cwd}=project(t,good);
+  const same=agent(cwd,'ab','node --version','node --version','-n','2');
+  assert.equal(same.status,0,same.stderr);
+  assert.match(same.stdout,/randomized pairs/);
+  assert.match(same.stdout,/exit 0: 2\/2/);
+  assert.match(same.stdout,/all output hashes match/);
+  assert.match(same.stdout,/p95=/);
+  const changed=agent(cwd,'ab','node --version','node -e "console.log(5)"','-n','1');
+  assert.equal(changed.status,1);
+  assert.match(changed.stdout,/OUTPUT MISMATCH/);
+  for (const mode of ['http','page']) {
+    const args=mode==='page'?['#ready']:[];
+    assert.equal(agent(cwd,mode,'https://example.org',...args).status,2);
+    assert.equal(agent(cwd,mode,'file:///etc/hosts',...args).status,2);
+  }
+});

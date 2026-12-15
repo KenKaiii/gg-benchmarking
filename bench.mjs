@@ -14,12 +14,16 @@ if (opt.help || positionals[0] === "help") {
 } else {
   registerCleanup();
   const [first, ...rest] = positionals;
-  const cmd = ["run", "ab", "list", "show", "doctor"].includes(first) ? first : "run";
+  const cmd = ["run", "ab", "list", "show", "doctor", "agent"].includes(first) ? first : "run";
   const args = cmd === first ? rest : positionals;
   try {
-    if (opt.sweep && (!opt.cmd || !["run", "list"].includes(cmd))) die("--sweep requires -c with run or list");
+    if (opt.sweep && (!opt.cmd || !["run", "list", "agent"].includes(cmd))) die("--sweep requires -c with run or list");
     if (opt.progress && opt["no-progress"]) die("choose --progress or --no-progress");
-    if (cmd === "run") await cmdRun(opt, args);
+    if (cmd !== "agent" && [opt.sizes, opt.fixture, opt.warmup].some(x => x != null)) die("use agent fn for --sizes, --fixture and --warmup");
+    if (cmd === "agent") {
+      const { cmdAgent } = await import("./lib/agent.mjs");
+      await cmdAgent(opt, args);
+    } else if (cmd === "run") await cmdRun(opt, args);
     else if (cmd === "ab") await cmdAB(opt, args);
     else if (cmd === "list") await cmdList(opt);
     else if (cmd === "doctor") cmdDoctor(opt);

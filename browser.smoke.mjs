@@ -89,3 +89,27 @@ test('A/B shares the ready server but never shares storage between cases',t=>{
   const [cold,warm]=browserProject(t)(['ab','cold','warm']);
   assert.equal(cold.outHash,warm.outHash);
 });
+
+test('agent times local page readiness and click to new content, not an already visible result', async t => {
+  const {createServer}=await import('node:http');
+  const {execFile}=await import('node:child_process');
+  const {promisify}=await import('node:util');
+  const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'bench-agent-ui-'));
+  t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}));
+  const server=createServer((req,res)=>{
+    res.setHeader('Content-Type','text/html');
+    res.end(`<button id="go" onclick="document.querySelector('output').hidden=false">View</button><output hidden>Done</output>`);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const url=`http://127.0.0.1:${server.address().port}/`;
+  const run=(...args)=>promisify(execFile)(process.execPath,[cli,'agent',...args,'-n','2','--json'],{cwd,timeout:30000});
+  for(const args of [['page',url,'#go'],['page',url,'output','#go'],['http',url]]){
+    const {stdout}=await run(...args);
+    const [r]=JSON.parse(stdout).cases;
+    assert.equal(r.stats.n,2);
+    if (r.kind==='browser') assert.equal(r.check.pass,2);
+    else assert.equal(r.marks.headers.n,2);
+  }
+  await assert.rejects(run('page',url,'#go','#go'),err=>err.code===2 && /visible before the click/.test(err.stdout));
+});
