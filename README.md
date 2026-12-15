@@ -6,16 +6,14 @@ GG Benchmarking helps your AI coding agent find what’s slowing down your app a
 
 ### Browser actions per second
 
-Every tool did the same **20 actions**: type an item, click Add and repeat until all ten items appeared. The difference was how many actions each tool could complete per second.
+GG Benchmarking completed **twice as many actions per second as Playwright** in this test.
 
-| Browser tool | Actions per second | Time for 20 actions | Extra actions per second with GG Benchmarking |
+| Browser test | Playwright | GG Benchmarking | Difference |
 | --- | ---: | ---: | ---: |
-| **GG Benchmarking** | **60.7** | **330 ms** | — |
-| Playwright | 29.9 | 668 ms | **31 more** (2× as many) |
-| GG Browser, batched calls | 19.5 | 1,025 ms | **41 more** (3.1× as many) |
-| GG Browser, individual calls | 17.1 | 1,171 ms | **44 more** (3.5× as many) |
+| Actions per second | 29.9 | **60.7** | About 31 more |
+| Time for 20 actions | 668 ms | **330 ms** | 338 ms less |
 
-We used the median time from 20 runs per tool, excluding browser startup and agent thinking time. Extra actions are rounded to the nearest whole action.
+Both tools filled in ten items and clicked Add after each one. We used the median time from 20 runs per tool, excluding browser startup and agent thinking time.
 
 ### Coding agent: from question to answer
 
