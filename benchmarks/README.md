@@ -1,6 +1,6 @@
 # Application benchmarks
 
-[README results](../README.md#performance-comparison) · [Raw pairs and expected output](results.json) · [Workload code](orders.mjs) · [Tests](apps.test.mjs)
+[App results](../README.md#how-much-faster-was-the-sample-app) · [Tool comparison](#time-to-a-checked-result) · [Raw pairs and expected output](results.json) · [Workload code](orders.mjs) · [Tests](apps.test.mjs)
 
 We measured two changes to a local order-management app. The first changes how the app calculates a yearly sales report. The second changes how its command-line exporter writes December orders. **GG Benchmarking measures the effect of the edits. It doesn't make an unchanged app faster.**
 
@@ -31,6 +31,23 @@ node benchmarks/run.mjs api cli web playwright electron tauri electrobun > all-a
 
 Only run trusted local launch commands. No phone, production customer data or remote database is involved.
 
+## Time to a checked result
+
+The [tool comparison](../README.md#performance-comparison) uses an **outside clock**. The [app timings](#results-and-uncertainty) use the clock inside the sales page. They answer different questions.
+
+- **20 actions:** [Raw action timings](actions.csv) · [procedure](automation.md#list-wait-for-each-item-to-appear). In 20 paired Chromium trials the page was already open. Each driver entered ten values, clicked Add after each value and checked every row. The drivers have different default waits before clicking. Median paired time saved: 50.6% (95% interval 49.0–51.1%).
+- **Complete comparison:** [Raw trials](browser-checks.json) · [runner](browser-checks.mjs). The clock starts just before starting the local server and launching a fresh browser. It stops when the checked comparison is available, before teardown. Both libraries are loaded and the same SQLite dataset is ready before timing. Each tool runs one warmup pair and ten measured pairs of the old and new reports. Timing includes all 22 displays, clearing between displays, reading the cells, validating the totals and calculating the verdict.
+
+We ran 16 pairs of complete comparisons, one tool at a time. Each went first eight times in shuffled order. Both used the same Chrome executable, app, order of report versions, correctness checks and [statistics](summary.mjs). This compares the browser drivers within that shared setup, not the time to write equivalent tooling, install packages or run an AI agent. Both confirmed the report improvement in every trial.
+
+The median elapsed times were 6.82 s for Playwright and 6.22 s for GG. The median paired saving was 8.9% (nominal 95% interval 7.8–9.4%). In the raw data, `web` means GG, `elapsed` is the full time in milliseconds, `measured` excludes launch and warmup, and `appBefore` and `appAfter` are the in-page medians. The earlier [action tests](automation.md) include Electron and WebView results too. Don’t extrapolate one browser’s speed to every driver.
+
+With the [Playwright setup](#optional-platforms) above, reproduce the complete comparison from the repository root. Allow several minutes. Each invocation starts 32 fresh browser sessions.
+
+```sh
+node benchmarks/browser-checks.mjs > my-browser-checks.json
+```
+
 ## What changed and what we checked
 
 [Seed generation](orders.mjs) creates 50,000 orders per month for a year, including unpaid orders and partial and full refunds. It calculates the expected totals and a SHA-256 digest of the expected CSV directly from the generated inputs, independently of the database queries. Neither implementation can pass just by agreeing with the other.
@@ -54,7 +71,7 @@ The HTTP driver and server run on the same machine in one Node process, with one
 
 ## Results and uncertainty
 
-[The runner](run.mjs) alternates versions in randomly ordered pairs (fixed seed 42). Each target gets three checked warmup pairs, then 40 measured pairs. No observations are trimmed or retried. The README rounds each median to the nearest millisecond. Savings are the median of `1 − after / before` within pairs, not a ratio of rounded medians.
+[The app runner](run.mjs) alternates versions in randomly ordered pairs (fixed seed 42). Each target gets three checked warmup pairs, then 40 measured pairs. No observations are trimmed or retried. The README rounds each median to the nearest millisecond. Savings are the median of `1 − after / before` within pairs, not a ratio of rounded medians.
 
 | Target | Median before → after | 95% interval for paired time saved |
 | --- | ---: | ---: |

@@ -96,3 +96,28 @@ test('every published app result can be recomputed from all 40 raw pairs', () =>
     assert.ok(readme.includes(row), `README does not match ${target}: ${row}`);
   }
 });
+
+test('README tool times use wall time to a checked verdict, not the in-page report times', () => {
+  const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+  const readme = read('../README.md');
+  const trials = JSON.parse(read('./browser-checks.json'));
+  assert.equal(trials.length, 16);
+  assert.equal(trials.filter(t => t.ggFirst).length, 8);
+  const checks = summary(trials.map(({playwright, web}) => {
+    assert.equal(playwright.verdict, 'faster');
+    assert.equal(web.verdict, 'faster');
+    assert.ok(web.elapsed < playwright.elapsed);
+    return {before:playwright.elapsed, after:web.elapsed};
+  }));
+  assert.equal(checks.verdict, 'faster');
+  assert.ok(readme.includes(`| ${(checks.before/1000).toFixed(2)} s | **${(checks.after/1000).toFixed(2)} s** | ${(-checks.pct).toFixed(1)}% |`));
+  const rows = read('./actions.csv').split('\n').filter(row => row.startsWith('web,'));
+  assert.equal(rows.length, 20);
+  const actions = summary(rows.map(row => {
+    const [, , , tool, before, after] = row.split(',');
+    assert.equal(tool, 'Playwright');
+    return {before:Number(before), after:Number(after)};
+  }));
+  assert.equal(actions.verdict, 'faster');
+  assert.ok(readme.includes(`| ${Math.round(actions.before)} ms | **${Math.round(actions.after)} ms** | ${Math.round(-actions.pct)}% |`));
+});
