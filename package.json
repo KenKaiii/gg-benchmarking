@@ -25,6 +25,7 @@
   ],
   "scripts": {
     "test": "node --test --test-concurrency=1 bench.test.mjs samples.test.mjs package.test.mjs",
+    "test:apps": "node --test benchmarks/apps.test.mjs",
     "test:browser": "node --test browser.smoke.mjs"
   }
 }

@@ -4,50 +4,52 @@ GG Benchmarking helps your AI coding agent find what’s slowing down your app a
 
 ## Performance comparison
 
-[Web apps](#web-apps-chromium) · [Electron](#electron-desktop-apps) · [Tauri](#tauri-desktop-apps) · [Electrobun](#electrobun-desktop-apps) · [Coding agents](#coding-agent-from-question-to-answer)
+**How long does a customer wait for a sales report?** In our sample app, the median wait in Chromium fell from **416 ms to 82 ms**. The app used to read individual orders into JavaScript to calculate monthly totals. We moved that calculation into SQLite and checked every number on screen.
 
-These results measure **how fast the tools ran the tests**, not how much faster your app will be.
-
-- **List:** Enter ten items, click Add after each one and check that each item appears. That’s 20 actions.
-- **Form:** Change 20 quantities and check every edit and the total shown on screen. [Batched](recipes.md#tauri-and-electrobun-fewer-trips-between-the-runner-and-the-window) means GG sends all 20 edits to the app in one go.
+These are **before and after the app changes**, not speedups from installing GG Benchmarking. We used 600,000 generated orders, 40 pairs per row and one Mac. Times are medians. [Run the benchmarks and see the uncertainty](benchmarks/README.md) · [Raw timings](benchmarks/results.json)
 
 ### Web apps (Chromium)
 
-| List test | Playwright | GG Benchmarking | Difference |
+| Click to rendered report | Before | After | Less time |
 | --- | ---: | ---: | ---: |
-| Actions per second | 29.9 | **60.7** | **2.0×** (+31/sec) |
-| Time for 20 actions | 668 ms | **330 ms** | 51% less time |
+| GG Benchmarking | 416 ms | 82 ms | 80% |
+| Playwright cross-check | 399 ms | 82 ms | 79% |
+
+Both tools read the same clock inside the app. These runs check whether the two tools see the same improvement, not which tool clicks faster.
 
 ### Electron desktop apps
 
-| List test | Playwright | GG Benchmarking | Difference |
+| Task | Before | After | Less time |
 | --- | ---: | ---: | ---: |
-| Actions per second | 58.4 | **119.9** | **2.1×** (+62/sec) |
-| Time for 20 actions | 342 ms | **167 ms** | 51% less time |
+| Click to rendered report | 391 ms | 66 ms | 83% |
 
 ### Tauri desktop apps
 
-| Test | Testing Library | GG Benchmarking | Difference |
+| Task | Before | After | Less time |
 | --- | ---: | ---: | ---: |
-| Form fields per second (batched) | 172.4 | **619.3** | **3.6×** (+447/sec) |
-| Time for 20 fields (batched) | 116 ms | **32 ms** | 72% less time |
-| List actions per second | 60.0 | 59.9 | Nearly even |
-| Time for 20 list actions | 333 ms | 334 ms | Nearly even |
-
-Without batching, GG filled the same 20 fields in **64 ms**.
+| Click to rendered report | 398 ms | 81 ms | 80% |
 
 ### Electrobun desktop apps
 
-| Test | Testing Library | GG Benchmarking | Difference |
+| Task | Before | After | Less time |
 | --- | ---: | ---: | ---: |
-| Form fields per second (batched) | 171.4 | **609.1** | **3.6×** (+438/sec) |
-| Time for 20 fields (batched) | 117 ms | **33 ms** | 72% less time |
-| List actions per second | 60.0 | 59.8 | Nearly even |
-| Time for 20 list actions | 333 ms | 334 ms | Nearly even |
+| Click to rendered report | 399 ms | 80 ms | 80% |
 
-Without batching, GG took **62 ms** for the 20 fields, but those timings varied too much to claim a reliable speedup.
+### HTTP API
 
-[See how we tested the apps, run counts and raw timings](benchmarks/README.md)
+| Task | Before | After | Less time |
+| --- | ---: | ---: | ---: |
+| Fetch the complete report locally | 383 ms | 55 ms | 86% |
+
+The same API serves all four apps. This isolates how much time the request takes without rendering. The desktop tests use the same page in different shells, not four independent optimizations.
+
+### Command-line export
+
+| Task | Before | After | Less time |
+| --- | ---: | ---: | ---: |
+| Export 47,486 paid orders to CSV | 214 ms | 106 ms | 50% |
+
+For this separate fix, we wrote the file in 64 KiB chunks instead of one row at a time. Every export matched the expected file byte for byte.
 
 ### Coding agent: from question to answer
 
@@ -57,7 +59,7 @@ Without batching, GG took **62 ms** for the 20 fields, but those timings varied 
 | Tool calls | 3.25 | **2.00** | 1.25 fewer (38%) |
 | Tokens | 55,333 | **41,825** | 24% fewer |
 
-This separate test averaged eight Codex sessions, four with GG Benchmarking and four without. Codex checked cart prices and compared inventory exports. Tokens include input, cached input and output. Results vary by task and machine.
+This small pilot measured agent effort, not app latency. It averaged eight Codex sessions, four with GG Benchmarking and four without. Codex checked cart prices and compared inventory exports. Tokens include input, cached input and output. Results vary by task and machine.
 
 ## How it works
 

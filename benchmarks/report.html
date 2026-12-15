@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sales report</title>
+<button>Annual sales</button>
+<table>
+  <thead><tr><th>Month<th>Orders<th>Gross ($)<th>Refunds ($)<th>Net ($)</thead>
+  <tbody></tbody>
+</table>
+<script>
+  const tbody = document.querySelector('tbody');
+  const button = document.querySelector('button');
+  const frame = () => new Promise(requestAnimationFrame);
+  button.onclick = () => {
+    const start = performance.now();
+    window.finished = (async () => {
+      const res = await fetch('/sales/' + button.dataset.version, {cache:'no-store'});
+      if (!res.ok) throw Error('Report failed: ' + res.status);
+      const sales = await res.json();
+      for (const values of sales) {
+        const row = tbody.insertRow();
+        values.forEach((v, i) => row.insertCell().textContent = i < 2 ? v : (v / 100).toFixed(2));
+      }
+      await frame();
+      await frame();
+      const ms = performance.now() - start;
+      if (document.hidden || !tbody.getClientRects().length) throw Error('Report not visible');
+      return {ms, version:res.headers.get('X-Version'), rows:Array.from(tbody.rows, row =>
+        Array.from(row.cells, cell => cell.innerText))};
+    })();
+  };
+</script>

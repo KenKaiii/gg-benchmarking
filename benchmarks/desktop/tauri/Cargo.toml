@@ -1,0 +1,11 @@
+[package]
+name = "entry-check"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "=2.6.3"
+[dependencies]
+tauri = "=2.11.6"
+[profile.dev]
+debug = 0
