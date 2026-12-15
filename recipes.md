@@ -66,6 +66,32 @@ Match `testIdentifier` or URL, exact `deviceId` (preferred) or unique `deviceNam
 
 **Android without a module:** inspect `adb devices -l` and explicitly set `ANDROID_SERIAL`. `bench android-launch --ci --budgets-only` calls `adb -s SERIAL shell am start -W -n COMPONENT` once, checks successful launch and uses `TotalTime`, not command duration or `WaitTime`. Already-foreground warnings are rejected. This is not proof of a cold start or interactive readiness. No force-stop, data deletion or automatic device selection.
 
+## Input sizes and progress
+
+```sh
+bench list -c 'node parse.mjs {size}' --sweep size=10,100,1000
+bench -c 'node parse.mjs {size}' --sweep size=10,100,1000 -n 30 --progress
+```
+
+Use a command that accepts a size, or save this standalone `bench.config.mjs`:
+
+```js
+export default {cases:[{
+  name:'parse', sweep:{size:[10,100,1000]},
+  setup:({size})=>JSON.stringify(Array.from({length:size},(_,i)=>i)),
+  fn:({state})=>JSON.parse(state).length,
+  check:(value,state,params)=>value===params.size,
+}]};
+```
+
+Run `bench parse -n 30 --check --no-compare --save before`, then `bench parse -n 30 --check --vs before`. Each size has its own baseline. Select one with `bench 'parse [size=100]'`. The function receives `ctx.params`; `setup(params)` runs once per combination. For `cmd` strings or argument arrays, each `{key}` is replaced with an integer.
+
+Use lists of distinct nonnegative integers or inclusive ranges like `1..9..2` (start, end, step). Repeat `--sweep` or add keys to cross dimensions, up to 100 combinations per case. Runs, warmups, caps and profiling are **per combination**. Don't multiply expensive or paid work without approval.
+
+Progress defaults to interactive stderr except for JSON or CI. `--progress` forces it; `--no-progress` hides it. Fixed counts show an estimate once samples finish. Adaptive runs show time left to the target, not a deadline. Setup, warmup and profiling are separate.
+
+`opsPerSec` is 1000 divided by mean milliseconds per operation for serial cases. Under concurrency it counts completed operations over the measured loop, including scheduling and hooks. No rate is inferred from imported data. Clock calibration measures adjacent timer reads once per process; function medians within two clock ticks or twice the read overhead are inconclusive. Raw durations are never corrected or discarded. From 10 observations, `stats.outliers` counts values beyond the quartiles by more than 1.5 times the interquartile range (at least two ticks for functions). They still count toward budgets and comparisons.
+
 ## Functions, memory, CLI and builds
 
 ```js

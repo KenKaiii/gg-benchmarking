@@ -262,3 +262,138 @@ test('explicit batching cannot hide a check or ctx instrumentation', t => {
     assert.equal(run('-n','1').status,2);
   }
 });
+
+test('sweeps give each input separate setup, checks, budgets and before/after medians', t => {
+  const job = multiplier => `{name:'size', sweep:{rows:[10,100], threads:'1..3..2'},
+    setup:p=>p.rows, fn:({params,state})=>{clock+=state*${multiplier}-1; return state*params.threads},
+    check:(v,s,p)=>s===p.rows && v===s*p.threads, budget:{p50:300}}`;
+  const {run,config} = project(t,job(2));
+  const base = run('-n','12','--save','before');
+  assert.equal(base.status,0,base.stderr);
+  assert.deepEqual(base.report.cases.map(c=>c.name),[
+    'size [rows=10,threads=1]','size [rows=10,threads=3]',
+    'size [rows=100,threads=1]','size [rows=100,threads=3]']);
+  config(job(1));
+  const {report,status} = run('size','-n','12','--vs','before','--ci');
+  assert.equal(status,0);
+  for (const r of report.cases) {
+    assert.equal(r.stats.n,12);
+    assert.equal(r.check.pass,12);
+    assert.equal(r.compare.before,r.params.rows*2);
+    assert.equal(r.compare.after,r.params.rows);
+    assert.equal(r.compare.unit,'ms');
+    assert.equal(r.compare.beforeN,12);
+    assert.equal(r.compare.pct,-50);
+    assert.equal(r.opsPerSec,1000/r.params.rows);
+    assert.ok(r.timer.overheadMs >= 0 && r.timer.resolutionMs >= 0);
+    assert.equal(r.timer.limited,false);
+  }
+  assert.equal(run('ab','size','size').status,2);
+  assert.equal(run('ab','size [rows=10,threads=1]','size [rows=100,threads=1]','-n','12','--ci').status,1);
+});
+
+test('sweep CLI expands numbers only and rejects unsafe, duplicate or unbounded work before execution',t=>{
+  const {run,config} = project(t,good);
+  const args=['-n','1','-c','node -e "console.log({size})"','--sweep'];
+  const {report,status} = run(...args,'size=1,5,10');
+  assert.equal(status,0);
+  assert.deepEqual(report.cases.map(c=>c.params.size),[1,5,10]);
+  assert.equal(new Set(report.cases.map(c=>c.outHash)).size,3);
+  for (const bad of ['size=1,1','size=-3','size=1..9999999999','size=7..3','size=1..7..0','size=4;exit','size=','other=1'])
+    assert.equal(run(...args,bad).status,2,bad);
+  assert.equal(run('--sweep','size=1,2').status,2);
+  config(`{cmd:[process.execPath,'-e','console.log({n})'],sweep:{n:[2,4]},check:(s,_,p)=>Number(s)===p.n}`);
+  assert.equal(run('-n','1').status,0);
+  config(`{fn:()=>1,sweep:{a:'1..11',b:'1..10'}}`);
+  assert.equal(run('-n','1').status,2);
+});
+
+test('outliers are counted, never removed from averages, raw results or gates',t=>{
+  const {run,read}=project(t,timed('slow','c.i===0?2:c.i===19?100:10',`budget:{max:15}`));
+  const {report,status} = run('-n','20','--check');
+  assert.equal(status,1);
+  const c=report.cases[0];
+  assert.deepEqual(c.stats.outliers,{low:1,high:1,count:2});
+  assert.equal(c.stats.n,20);
+  assert.equal(c.stats.mean,14.1);
+  assert.equal(c.stats.max,100);
+  assert.equal(JSON.parse(read('last')).cases[0].times.at(-1),100);
+  assert.equal(read('base'),null);
+});
+
+test('timer floor blocks speed claims without subtracting time or invoking the workload again',t=>{
+  const {run,read}=project(t,`{name:'zero',fn:c=>{clock--;return 1}}`);
+  const {report,status}=run('-n','12','--save','tiny');
+  assert.equal(status,1);
+  const [r]=report.cases;
+  assert.equal(r.timer.limited,true);
+  assert.match(r.uncertainty,/timer/);
+  assert.equal(r.opsPerSec,undefined);
+  assert.deepEqual(JSON.parse(read('last')).cases[0].times,Array(12).fill(0));
+  assert.equal(read('tiny'),null);
+});
+
+test('explicit progress stays on stderr for single and paired JSON, imported metrics have no inferred rate',t=>{
+  const {run,config}=project(t,`${timed('a',100)},${timed('b',80)}`);
+  assert.equal(run('a','-n','10','--no-progress').stderr,'');
+  assert.equal(run('a','-n','10').stderr,'');
+  const single=run('a','-n','10','--progress');
+  assert.equal(single.report.cases[0].opsPerSec,10);
+  assert.match(single.stderr,/0\/10 samples/);
+  assert.match(single.stderr,/10 samples recorded/);
+  const pair=run('ab','a','b','-n','10','--progress');
+  assert.match(pair.stderr,/10 pairs recorded/);
+  assert.equal(pair.report.cases[1].compare.before,100);
+  assert.equal(pair.report.cases[1].opsPerSec,12.5);
+  config(`{name:'size',samples:{metric:'size',unit:'bytes',direction:'lower',target:'a',values:[42]}}`);
+  const [external]=run().report.cases;
+  assert.equal(external.opsPerSec,undefined);
+  assert.equal(external.timer,undefined);
+});
+
+test('async hooks and default parameters retain every instrumented result in the serial path',t=>{
+  const {run}=project(t,`{name:'async', setup:()=>({n:0}),before:async s=>{s.n++},hash:false,
+    fn:async (ctx={})=>{await Promise.resolve(); ctx.span('x',2);ctx.span('x',3);ctx.mark('m');ctx.metric('index',ctx.i);return ctx.state.n},
+    check:async (v,s)=>v===s.n && v!==3}`);
+  const {report,status}=run('-n','10');
+  assert.equal(status,1);
+  const [c]=report.cases;
+  assert.equal(c.check.pass,9);
+  assert.equal(c.marks.m.n,10);
+  assert.equal(c.metrics.index.mean,4.5);
+  assert.equal(c.spans.x.p50,5);
+});
+
+test('comparable noisy medians remain visible but never claim a percentage win',t=>{
+  const {run,config,cwd}=project(t,timed('parse',100));
+  assert.equal(run('-n','12','--save','old').status,0);
+  config(timed('parse','c.i%2?5:95'));
+  const {report}=run('-n','12','--vs','old');
+  const {compare}=report.cases[0];
+  assert.equal(compare.verdict,'inconclusive');
+  assert.equal(compare.before,100);
+  assert.equal(compare.after,50);
+  assert.equal(compare.pct,undefined);
+  const {stdout,status}=spawnSync(process.execPath,[cli,'show'],{cwd,encoding:'utf8'});
+  assert.equal(status,0);
+  assert.match(stdout,/before 100ms → after 50.0ms/);
+  assert.match(stdout,/inconclusive/);
+});
+
+test('rates use wall time for overlapping calls and per-operation time for explicit batches',async()=>{
+  const {summarizeSamples}=await import('./lib/runner.mjs');
+  const concurrent={kind:'http',concurrency:2};
+  summarizeSamples(concurrent,[{ms:100},{ms:100}],[100,100],125);
+  assert.equal(concurrent.opsPerSec,16);
+  const batch={kind:'fn',batch:20};
+  summarizeSamples(batch,[{ms:0.5},{ms:0.5}]);
+  assert.equal(batch.opsPerSec,2000);
+});
+
+test('clock quantization is not an outlier and large deviations are kept',async()=>{
+  const {summarize}=await import('./lib/stats.mjs');
+  const s=summarize([8,9,10,10,10,10,10,10,10,10,10,11,12,50],1);
+  assert.deepEqual(s.outliers,{low:0,high:1,count:1});
+  assert.equal(s.max,50);
+  assert.equal(summarize([1,1,1,99]).outliers,null);
+});

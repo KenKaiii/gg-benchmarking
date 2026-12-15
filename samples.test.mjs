@@ -36,6 +36,10 @@ test('arbitrary units, higher-is-better, min/max budgets and CI', t => {
   assert.equal(better.status,0);
   assert.equal(better.result.compare.verdict,'better');
   assert.equal(better.result.compare.pct,25);
+  assert.equal(better.result.compare.before,100);
+  assert.equal(better.result.compare.after,125);
+  assert.equal(better.result.compare.unit,'items/s');
+  assert.equal(better.result.compare.direction,'higher');
   assert.equal(measure(75,'--check').status,0);
   assert.equal(measure(75,'--ci').status,1);
   assert.equal(measure(95,'--ci').status,0);
@@ -44,6 +48,7 @@ test('arbitrary units, higher-is-better, min/max budgets and CI', t => {
     const {status,result} = run({...data,...different},'--ci');
     assert.equal(status,1);
     assert.equal(result.compare.verdict,'inconclusive');
+    assert.equal(result.compare.before,undefined);
   }
 });
 

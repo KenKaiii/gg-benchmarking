@@ -17,6 +17,8 @@ if (opt.help || positionals[0] === "help") {
   const cmd = ["run", "ab", "list", "show", "doctor"].includes(first) ? first : "run";
   const args = cmd === first ? rest : positionals;
   try {
+    if (opt.sweep && (!opt.cmd || !["run", "list"].includes(cmd))) die("--sweep requires -c with run or list");
+    if (opt.progress && opt["no-progress"]) die("choose --progress or --no-progress");
     if (cmd === "run") await cmdRun(opt, args);
     else if (cmd === "ab") await cmdAB(opt, args);
     else if (cmd === "list") await cmdList(opt);
