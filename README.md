@@ -4,16 +4,50 @@ GG Benchmarking helps your AI coding agent find what’s slowing down your app a
 
 ## Performance comparison
 
-### Browser actions per second
+[Web apps](#web-apps-chromium) · [Electron](#electron-desktop-apps) · [Tauri](#tauri-desktop-apps) · [Electrobun](#electrobun-desktop-apps) · [Coding agents](#coding-agent-from-question-to-answer)
 
-GG Benchmarking completed **twice as many actions per second as Playwright** in this test.
+These results measure **how fast the tools ran the tests**, not how much faster your app will be.
 
-| Browser test | Playwright | GG Benchmarking | Difference |
+- **List:** Enter ten items, click Add after each one and check that each item appears. That’s 20 actions.
+- **Form:** Change 20 quantities and check every edit and the total shown on screen. [Batched](recipes.md#tauri-and-electrobun-fewer-trips-between-the-runner-and-the-window) means GG sends all 20 edits to the app in one go.
+
+### Web apps (Chromium)
+
+| List test | Playwright | GG Benchmarking | Difference |
 | --- | ---: | ---: | ---: |
-| Actions per second | 29.9 | **60.7** | About 31 more |
-| Time for 20 actions | 668 ms | **330 ms** | 338 ms less |
+| Actions per second | 29.9 | **60.7** | **2.0×** (+31/sec) |
+| Time for 20 actions | 668 ms | **330 ms** | 51% less time |
 
-Both tools filled in ten items and clicked Add after each one. We used the median time from 20 runs per tool, excluding browser startup and agent thinking time.
+### Electron desktop apps
+
+| List test | Playwright | GG Benchmarking | Difference |
+| --- | ---: | ---: | ---: |
+| Actions per second | 58.4 | **119.9** | **2.1×** (+62/sec) |
+| Time for 20 actions | 342 ms | **167 ms** | 51% less time |
+
+### Tauri desktop apps
+
+| Test | Testing Library | GG Benchmarking | Difference |
+| --- | ---: | ---: | ---: |
+| Form fields per second (batched) | 172.4 | **619.3** | **3.6×** (+447/sec) |
+| Time for 20 fields (batched) | 116 ms | **32 ms** | 72% less time |
+| List actions per second | 60.0 | 59.9 | Nearly even |
+| Time for 20 list actions | 333 ms | 334 ms | Nearly even |
+
+Without batching, GG filled the same 20 fields in **64 ms**.
+
+### Electrobun desktop apps
+
+| Test | Testing Library | GG Benchmarking | Difference |
+| --- | ---: | ---: | ---: |
+| Form fields per second (batched) | 171.4 | **609.1** | **3.6×** (+438/sec) |
+| Time for 20 fields (batched) | 117 ms | **33 ms** | 72% less time |
+| List actions per second | 60.0 | 59.8 | Nearly even |
+| Time for 20 list actions | 333 ms | 334 ms | Nearly even |
+
+Without batching, GG took **62 ms** for the 20 fields, but those timings varied too much to claim a reliable speedup.
+
+[See how we tested the apps, run counts and raw timings](benchmarks/README.md)
 
 ### Coding agent: from question to answer
 

@@ -1,0 +1,101 @@
+app,pair,first,comparison_tool,comparison_ms,gg_benchmarking_ms
+web,1,GG Benchmarking,Playwright,671.250000,341.050250
+web,2,Playwright,Playwright,668.697292,342.914375
+web,3,Playwright,Playwright,665.961583,325.768333
+web,4,GG Benchmarking,Playwright,665.832166,342.221709
+web,5,GG Benchmarking,Playwright,664.343709,328.103500
+web,6,Playwright,Playwright,666.641333,342.980917
+web,7,Playwright,Playwright,678.155000,340.396625
+web,8,GG Benchmarking,Playwright,664.203000,338.614333
+web,9,GG Benchmarking,Playwright,666.406625,341.133125
+web,10,Playwright,Playwright,665.763958,326.845792
+web,11,Playwright,Playwright,667.394083,330.753667
+web,12,GG Benchmarking,Playwright,672.175958,326.227250
+web,13,GG Benchmarking,Playwright,669.543208,330.041666
+web,14,Playwright,Playwright,673.359000,328.271208
+web,15,Playwright,Playwright,668.025875,325.742667
+web,16,GG Benchmarking,Playwright,670.055292,327.537917
+web,17,GG Benchmarking,Playwright,670.424208,327.346833
+web,18,Playwright,Playwright,667.738542,327.708750
+web,19,Playwright,Playwright,670.933084,341.935750
+web,20,GG Benchmarking,Playwright,665.824916,329.097958
+electron,1,Playwright,Playwright,342.489792,166.881833
+electron,2,Playwright,Playwright,346.640334,167.042667
+electron,3,Playwright,Playwright,342.272833,166.878708
+electron,4,Playwright,Playwright,342.942750,166.810167
+electron,5,Playwright,Playwright,351.000250,174.479208
+electron,6,GG Benchmarking,Playwright,342.999666,174.755250
+electron,7,GG Benchmarking,Playwright,342.112584,291.220958
+electron,8,Playwright,Playwright,358.294875,166.236750
+electron,9,GG Benchmarking,Playwright,341.722875,166.031250
+electron,10,GG Benchmarking,Playwright,342.567167,166.969000
+electron,11,GG Benchmarking,Playwright,426.287000,167.080458
+electron,12,GG Benchmarking,Playwright,356.787666,175.336667
+electron,13,GG Benchmarking,Playwright,334.013167,166.635166
+electron,14,Playwright,Playwright,342.372500,166.892583
+electron,15,GG Benchmarking,Playwright,333.341041,166.120417
+electron,16,Playwright,Playwright,334.098834,166.700000
+electron,17,Playwright,Playwright,341.433000,166.754333
+electron,18,GG Benchmarking,Playwright,342.094000,166.638208
+electron,19,Playwright,Playwright,341.132500,165.834333
+electron,20,GG Benchmarking,Playwright,334.178208,166.046958
+electron,21,Playwright,Playwright,342.665916,166.193959
+electron,22,GG Benchmarking,Playwright,342.512042,166.931541
+electron,23,Playwright,Playwright,342.201125,165.942792
+electron,24,Playwright,Playwright,348.735375,166.449750
+electron,25,GG Benchmarking,Playwright,349.223292,166.433959
+electron,26,GG Benchmarking,Playwright,342.022417,166.525416
+electron,27,GG Benchmarking,Playwright,356.185333,167.121250
+electron,28,Playwright,Playwright,342.465125,166.754708
+electron,29,Playwright,Playwright,339.649917,166.611167
+electron,30,Playwright,Playwright,342.603708,165.661917
+electron,31,GG Benchmarking,Playwright,334.124166,166.926292
+electron,32,GG Benchmarking,Playwright,341.849833,165.868875
+electron,33,GG Benchmarking,Playwright,333.707084,165.768709
+electron,34,GG Benchmarking,Playwright,341.869750,166.785250
+electron,35,GG Benchmarking,Playwright,350.692833,166.322208
+electron,36,Playwright,Playwright,342.550291,165.866083
+electron,37,GG Benchmarking,Playwright,334.007875,173.587833
+electron,38,Playwright,Playwright,334.246584,166.887875
+electron,39,Playwright,Playwright,347.886083,174.565708
+electron,40,Playwright,Playwright,347.073709,173.345500
+tauri,1,GG Benchmarking,Testing Library user-event,333.059666,334.691041
+tauri,2,Testing Library user-event,Testing Library user-event,333.160166,334.619125
+tauri,3,Testing Library user-event,Testing Library user-event,332.528500,333.689167
+tauri,4,GG Benchmarking,Testing Library user-event,332.788250,334.342542
+tauri,5,Testing Library user-event,Testing Library user-event,332.185208,352.004459
+tauri,6,GG Benchmarking,Testing Library user-event,334.238333,335.538958
+tauri,7,GG Benchmarking,Testing Library user-event,332.684667,351.759542
+tauri,8,GG Benchmarking,Testing Library user-event,332.214042,350.400458
+tauri,9,Testing Library user-event,Testing Library user-event,333.050041,351.330750
+tauri,10,GG Benchmarking,Testing Library user-event,333.652833,335.058916
+tauri,11,GG Benchmarking,Testing Library user-event,333.250417,334.817709
+tauri,12,Testing Library user-event,Testing Library user-event,333.234792,334.608792
+tauri,13,Testing Library user-event,Testing Library user-event,332.884166,333.898583
+tauri,14,GG Benchmarking,Testing Library user-event,332.435917,335.194708
+tauri,15,Testing Library user-event,Testing Library user-event,333.236500,334.245375
+tauri,16,Testing Library user-event,Testing Library user-event,332.957792,334.869917
+tauri,17,GG Benchmarking,Testing Library user-event,333.534667,335.479875
+tauri,18,Testing Library user-event,Testing Library user-event,333.390375,337.781250
+tauri,19,Testing Library user-event,Testing Library user-event,333.250583,333.795416
+tauri,20,GG Benchmarking,Testing Library user-event,332.360167,334.848291
+electrobun,1,Testing Library user-event,Testing Library user-event,332.170292,334.426000
+electrobun,2,GG Benchmarking,Testing Library user-event,333.118083,333.764166
+electrobun,3,GG Benchmarking,Testing Library user-event,333.573834,334.297292
+electrobun,4,Testing Library user-event,Testing Library user-event,332.759250,335.396083
+electrobun,5,GG Benchmarking,Testing Library user-event,332.784750,335.477792
+electrobun,6,GG Benchmarking,Testing Library user-event,332.058625,333.584000
+electrobun,7,GG Benchmarking,Testing Library user-event,333.051333,334.891584
+electrobun,8,GG Benchmarking,Testing Library user-event,337.260958,351.281542
+electrobun,9,Testing Library user-event,Testing Library user-event,330.071000,349.140000
+electrobun,10,Testing Library user-event,Testing Library user-event,331.150417,334.126833
+electrobun,11,Testing Library user-event,Testing Library user-event,329.694209,346.685667
+electrobun,12,Testing Library user-event,Testing Library user-event,334.245083,347.785500
+electrobun,13,GG Benchmarking,Testing Library user-event,348.901167,348.987166
+electrobun,14,GG Benchmarking,Testing Library user-event,349.401250,350.700292
+electrobun,15,Testing Library user-event,Testing Library user-event,346.581334,350.394834
+electrobun,16,Testing Library user-event,Testing Library user-event,331.095208,346.158625
+electrobun,17,GG Benchmarking,Testing Library user-event,333.186500,347.948125
+electrobun,18,Testing Library user-event,Testing Library user-event,333.541625,349.736000
+electrobun,19,Testing Library user-event,Testing Library user-event,333.233500,334.257583
+electrobun,20,GG Benchmarking,Testing Library user-event,340.519291,346.430875
