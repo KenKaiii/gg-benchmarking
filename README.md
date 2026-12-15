@@ -4,17 +4,28 @@ GG Benchmarking helps your AI coding agent find what’s slowing down your app a
 
 ## Performance comparison
 
-| Test | Without GG Benchmarking | With GG Benchmarking | Improvement |
+### Browser actions per second
+
+Every tool did the same **20 actions**: type an item, click Add and repeat until all ten items appeared. The difference was how many actions each tool could complete per second.
+
+| Browser tool | Actions per second | Time for 20 actions | Extra actions per second with GG Benchmarking |
 | --- | ---: | ---: | ---: |
-| Agent time from question to answer | 37.3 s | **20.3 s** | 46% less time |
-| Agent tool calls | 3.25 | **2.00** | 38% fewer |
-| Agent tokens | 55,333 | **41,825** | 24% fewer |
-| 20 browser actions vs. Playwright | 668 ms | **330 ms** | 2× as fast |
-| 20 browser actions vs. individual GG Browser calls | 1,171 ms | **330 ms** | 3.5× as fast |
+| **GG Benchmarking** | **60.7** | **330 ms** | — |
+| Playwright | 29.9 | 668 ms | **31 more** (2× as many) |
+| GG Browser, batched calls | 19.5 | 1,025 ms | **41 more** (3.1× as many) |
+| GG Browser, individual calls | 17.1 | 1,171 ms | **44 more** (3.5× as many) |
 
-**Agent test:** Averages from eight Codex sessions, four with GG Benchmarking and four without. The tasks were checking cart prices and comparing inventory exports. Token counts include input, cached input and output.
+We used the median time from 20 runs per tool, excluding browser startup and agent thinking time. Extra actions are rounded to the nearest whole action.
 
-**Separate browser test:** Median times over 20 runs per tool, each filling in and submitting ten items. We timed only the actions, not browser startup or agent thinking time. Results vary by task and machine.
+### Coding agent: from question to answer
+
+| Per question | Codex alone | Codex with GG Benchmarking | Difference |
+| --- | ---: | ---: | ---: |
+| Time to answer | 37.3 s | **20.3 s** | 17 s less (46%) |
+| Tool calls | 3.25 | **2.00** | 1.25 fewer (38%) |
+| Tokens | 55,333 | **41,825** | 24% fewer |
+
+This separate test averaged eight Codex sessions, four with GG Benchmarking and four without. Codex checked cart prices and compared inventory exports. Tokens include input, cached input and output. Results vary by task and machine.
 
 ## How it works
 
