@@ -1,6 +1,6 @@
 # GG Benchmarking
 
-GG Benchmarking helps your AI coding agent find what’s slowing down your app and check whether a fix actually worked.
+GG Benchmarking helps your AI coding agent find what’s slowing down your app and check whether a fix actually worked. [Set it up for your agent](#get-started).
 
 ## Performance comparison
 
@@ -73,20 +73,35 @@ Instead of writing a new timing script, your agent can use GG Benchmarking to:
 
 If the times vary too much to tell whether the fix helped, your agent can say so instead of calling one lucky run a win.
 
-## Get started with GG Coder
+## Get started
 
-You’ll need access to this repository and [Node.js](https://nodejs.org/) 20 or newer. For browser tests, use Node.js 22 or newer and Chrome or Chromium.
+**Any coding agent that can run Node.js commands can use GG Benchmarking.** Install it on the machine or in the remote workspace where your agent runs.
 
-Run this once in your terminal to install the skill:
+You’ll need Git, access to this private repository and [Node.js](https://nodejs.org/) 20 or newer. Browser and desktop tests need Node.js 22 or newer. Browser tests also need Chrome or Chromium.
+
+### Codex, Cursor, Gemini CLI, GitHub Copilot CLI, OpenCode and GG Coder
+
+Run this once. These agents share the same skills folder, so one copy works across projects:
 
 ```sh
-git clone https://github.com/KenKaiii/gg-benchmarking.git ~/.gg/skills/bench
+git clone https://github.com/KenKaiii/gg-benchmarking.git "$HOME/.agents/skills/bench"
 ```
 
-Start a new GG Coder session in your project and describe what feels slow. Pick a task that’s safe to repeat.
+### Claude Code
 
-<details>
-<summary>Use the command line without GG Coder</summary>
+Claude Code uses its own skills folder:
+
+```sh
+git clone https://github.com/KenKaiii/gg-benchmarking.git "$HOME/.claude/skills/bench"
+```
+
+After either install, start a new session in the project you want to test. Try: **“Use the bench skill to find out why search feels slow.”** Pick a task that’s safe to repeat.
+
+### Other coding agents
+
+If your agent supports [Agent Skills](https://agentskills.io), clone the whole repository into a folder named `bench` in its skills directory. The scripts next to `SKILL.md` are required.
+
+If it only has a terminal, install the `bench` command instead:
 
 ```sh
 git clone https://github.com/KenKaiii/gg-benchmarking.git
@@ -95,15 +110,15 @@ npm install --global .
 bench doctor
 ```
 
-Keep the folder in place. The `bench` command links to it.
+Keep the cloned folder in place. In the project you want to test, tell the agent: **“Run `bench agent` to discover what you can measure. Save a baseline before editing, then repeat the same test and check the output.”** You can also save that instruction in your agent’s project rules.
 
-For example, if your project has a script called `export.mjs`, run this from the project folder before and after your change:
+<details>
+<summary>Project-only installs, existing GG Coder installs and updates</summary>
 
-```sh
-bench agent -c 'node export.mjs' -n 20
-```
-
-The first run saves the starting times. The next run compares against them. Use the same input both times and only run code you trust.
+- **One project:** Use `.agents/skills/bench` or `.claude/skills/bench` in the project root instead of the home directory. Don’t commit this private repository into a public project.
+- **Already using GG Coder?** Your existing `~/.gg/skills/bench` still works and takes priority in GG Coder. Install the shared copy for your other agents. No need to remove the original.
+- **Updates:** Run `git pull --ff-only` inside each copy you installed, then restart the agent session.
+- **No global npm install:** Run `node "/absolute/path/to/bench.mjs" agent` from the project you want to test, using the path to your copy.
 
 </details>
 

@@ -5,7 +5,9 @@ description: Use for "make my app better", "it feels slow", battery drain or per
 
 # Bench · one call to evidence
 
-From the project root replace `bench` below with `node <this skill's directory>/bench.mjs`. For a known, trusted target **run the matching command immediately**. Combine a source read and the run in one shell call. No `doctor`, `list`, help, new config or JSON parsing needed.
+Run commands from the project being measured, not the skill folder. In the examples, `bench` means `node "/absolute/path/to/bench.mjs"`. Resolve `bench.mjs` next to this `SKILL.md` using the skill location your agent provides. If only the CLI is installed, use `bench` on PATH.
+
+For a known, trusted target **run the matching command immediately**. Combine a source read and the run in one shell call. No `doctor`, `list`, help, new config or JSON parsing needed.
 
 ```sh
 bench agent ab 'command A' 'command B' -n 20

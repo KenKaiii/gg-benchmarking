@@ -47,12 +47,11 @@ export default {cases:[
 Use your project's established benchmark target. Measure startup to first display, fully drawn content and successful interaction **separately**. For interaction, make the native harness tap, scroll or type and verify the resulting UI. Time the event through the visible result. Export release-like runs from the same device and thermal state. Keep cold/warm launches, simulators/emulators and physical devices separate. Simulator numbers do not establish phone performance.
 
 ```js
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-// For a project-local npm install, import these from '@kenkaiiii/bench/mobile' instead.
-const {androidMacrobenchmark,xctest,adbLaunch} = await import(
-  pathToFileURL(join(homedir(),'.gg/skills/bench/mobile.mjs')).href);
+// Resolve the helper beside the running CLI, including through an npm link.
+const cli = pathToFileURL(realpathSync(process.argv[1]));
+const {androidMacrobenchmark,xctest,adbLaunch} = await import(new URL('./mobile.mjs', cli));
 const android = {device:'Pixel 8', test:'com.example.StartupBenchmark#cold', target:'physical-release'};
 const ios = {device:process.env.IOS_DEVICE, test:'LaunchTests/testCold()',
   metric:'Application Launch', configuration:'Release', target:'physical-ios-release'};

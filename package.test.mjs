@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -38,4 +38,31 @@ test('profiles exclude the modular runner but keep project files of the same nam
   assert.equal(result.self.length,1);
   assert.equal(result.self[0].pct,25);
   assert.ok(result.self[0].loc.endsWith('runner.mjs:1'));
+});
+
+test('the skill and mobile recipe work outside GG Coder from the calling project', t => {
+  const home = mkdtempSync(join(tmpdir(), 'bench agent home '));
+  t.after(() => rmSync(home, {recursive:true, force:true}));
+  const cwd = join(home, 'project');
+  mkdirSync(cwd);
+  const recipe = readFileSync(new URL('./recipes.md', import.meta.url), 'utf8')
+    .split('## Android and iPhone')[1].split('```js')[1].split('```')[0];
+  writeFileSync(join(cwd, 'bench.config.mjs'), recipe);
+  for (const agent of ['.agents', '.claude']) {
+    const skill = join(home, agent, 'skills', 'bench');
+    mkdirSync(skill, {recursive:true});
+    for (const file of ['package.json', 'bench.mjs', 'lib', 'mobile.mjs', 'samples.mjs', 'SKILL.md', 'recipes.md', 'client.js']) {
+      cpSync(new URL(file, import.meta.url), join(skill, file), {recursive:true});
+    }
+    const run = command => {
+      const proc = spawnSync(process.execPath, [join(skill, 'bench.mjs'), command], {
+        cwd, env:{...process.env, HOME:home, USERPROFILE:home}, encoding:'utf8', timeout:10000,
+      });
+      assert.ifError(proc.error);
+      assert.equal(proc.status, 0, proc.stderr);
+      return proc.stdout;
+    };
+    assert.match(run('agent'), /bench\.config\.mjs: agent run/);
+    assert.match(run('list'), /android-first-frame\s+samples/);
+  }
 });
