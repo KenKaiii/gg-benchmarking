@@ -1,0 +1,30 @@
+{
+  "name": "@kenkaiiii/bench",
+  "version": "0.1.0",
+  "description": "GG Benchmarking: compare performance, check outputs and enforce budgets from the CLI or a coding agent.",
+  "repository": "github:KenKaiii/gg-benchmarking",
+  "type": "module",
+  "bin": {
+    "bench": "bench.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    "./mobile": "./mobile.mjs",
+    "./samples": "./samples.mjs"
+  },
+  "files": [
+    "bench.mjs",
+    "lib/**/*.mjs",
+    "client.js",
+    "mobile.mjs",
+    "samples.mjs",
+    "SKILL.md",
+    "recipes.md"
+  ],
+  "scripts": {
+    "test": "node --test --test-concurrency=1 bench.test.mjs samples.test.mjs package.test.mjs",
+    "test:browser": "node --test browser.smoke.mjs"
+  }
+}

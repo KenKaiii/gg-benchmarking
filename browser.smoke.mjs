@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('./bench.mjs', import.meta.url));
+function browserProject(t) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-browser-'));
+  t.after(() => fs.rmSync(cwd, {recursive:true, force:true}));
+  fs.writeFileSync(path.join(cwd, 'server.mjs'), `
+    import http from 'node:http';
+    import fs from 'node:fs';
+    const server = http.createServer((req,res) => {
+      res.setHeader('Content-Type','text/html');
+      res.end('<input id="q"><output></output>');
+    });
+    server.listen(0,'127.0.0.1',()=>{
+      fs.writeFileSync('address', 'http://127.0.0.1:'+server.address().port);
+      console.log('listening');
+    });
+  `);
+  fs.writeFileSync(path.join(cwd, 'bench.config.mjs'), `
+    import fs from 'node:fs';
+    const serve = {cmd:'node server.mjs',ready:/listening/};
+    const text = 'abcdefghijklmno 1234567890 zyxwvutsrqponml';
+    const scenario = (name,cold) => ({
+      name, cold,
+      browser:{
+        viewport:{width:840,height:640},
+        async before(p) {
+          await p.goto(fs.readFileSync('address','utf8'));
+          await p.eval(()=>{
+            const input = document.querySelector('#q');
+            window.events=[];
+            for(const type of ['keydown','input','keyup']) input.addEventListener(type,e=>{
+              window.events.push([e.type,e.data??e.key,e.isTrusted]);
+            });
+          });
+          await p.type('#q',text);
+          await p.keyboard.type('xy',{delay:2});
+        },
+        async action(p,ctx) {
+          await p.keyboard.type('end');
+          const result=await p.eval(()=>{
+            const visits = Number(localStorage.visits||0);
+            localStorage.visits = visits+1;
+            return {visits, events:window.events, value:document.querySelector('#q').value, width:innerWidth, frame:typeof window.__benchStart};
+          });
+          if(ctx.i>=0 && result.visits!==(cold?0:ctx.i)) throw Error('unexpected context reuse');
+          delete result.visits;
+          ctx.mark('typed');
+          return result;
+        }
+      },
+      check:result=>{
+        const full=text+'xyend';
+        const events=[...full].flatMap(ch=>['keydown','input','keyup'].map(type=>[type,ch,true]));
+        return result.value===full && result.width===840 && result.frame==='function' && JSON.stringify(result.events)===JSON.stringify(events);
+      }
+    });
+    const cases=[scenario('cold',true),scenario('warm',false)];
+    if(process.env.OWN_SERVER) cases[0].serve=serve;
+    export default {serve:process.env.OWN_SERVER?null:serve,cases};
+  `);
+  return (args, env={}) => {
+    const proc=spawnSync(process.execPath,[cli,...args,'--json','-n','3','--check'],{cwd,env:{...process.env,...env},encoding:'utf8',timeout:60000});
+    assert.ifError(proc.error);
+    assert.equal(proc.status,0,proc.stderr || proc.stdout);
+    const {cases}=JSON.parse(proc.stdout);
+    for(const c of cases){
+      assert.equal(c.stats.n,3);
+      assert.equal(c.check.pass,3);
+      assert.equal(c.marks.typed.n,3);
+      assert.equal(c.metrics.longtasks.n,3);
+    }
+    return cases;
+  };
+}
+
+test('setup preserves trusted key events, fresh storage, viewport and profiling',t=>{
+  const [cold]=browserProject(t)(['cold','-P'],{OWN_SERVER:'1'});
+  assert.equal(cold.profile.runs,1);
+});
+
+test('A/B shares the ready server but never shares storage between cases',t=>{
+  const [cold,warm]=browserProject(t)(['ab','cold','warm']);
+  assert.equal(cold.outHash,warm.outHash);
+});
