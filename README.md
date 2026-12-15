@@ -1,39 +1,69 @@
 # GG Benchmarking
 
-GG Benchmarking helps your AI coding agent find what’s slowing down your app and check whether a fix actually worked. [Set it up for your agent](#get-started).
+**Your AI coding agent says it made your app faster. How much faster? And are the results still right?**
+
+GG Benchmarking helps your agent find where your app spends time, measure the difference after a fix and check that the results still match what you expect.
+
+[Get started](#get-started) · [See the results](#performance-comparison) · [Run the tests yourself](benchmarks/README.md#reproduce-a-run)
+
+## How it works
+
+Ask your agent in plain English:
+
+> Our annual sales report takes too long to open. Find out why, speed it up and make sure every total is still right, including refunds.
+
+Here’s what that looks like in our sample app, using 600,000 generated orders:
+
+1. **Measure the wait.** From clicking “Annual sales” to seeing the numbers in Chrome, the report typically took **416 milliseconds**.
+2. **Find the slow part.** Just getting the data took **383 milliseconds**. The app read 569,853 paid orders one by one. We changed it to ask the database to add them up and send back just 12 rows, one per month.
+3. **Check the fix.** The wait dropped to **82 milliseconds**. We checked every month’s order count, sales, refunds and net revenue against totals calculated separately from the original orders.
+
+**What if the faster version is off by one cent?** In a [test](benchmarks/apps.test.mjs), we deliberately changed a total from `$4.62` to `$4.61`. The check caught the missing cent. If the numbers are right but the timings vary too much, GG reports **inconclusive** instead of calling it a win.
+
+You can keep those checks running on future changes so you find out when the report gets slower again, before customers do.
+
+<details>
+<summary>For developers: how to verify a speedup and catch regressions</summary>
+
+- **Locate the bottleneck.** [Profile CPU time](recipes.md#profiling-and-confirmation) with `-P`, then confirm the change without the profiler. For this report, we timed the HTTP request separately from the full click-to-report path. The fix moved aggregation from JavaScript to SQLite’s `GROUP BY` and `SUM`.
+- **Define correctness.** Supply a `check` for the result that matters. The report checks the rendered cells against an independent reference. The CSV test compares a SHA-256 hash of the entire file. Comparing two versions alone would miss a bug they share.
+- **Inspect the evidence.** The [raw data](benchmarks/results.json) includes every measured pair, including outliers. The [scoring code](benchmarks/summary.mjs) checks for noise and uses paired ratios. The [tests](benchmarks/apps.test.mjs) recompute every published app result from those pairs.
+- **Guard against regressions.** Save a known-good baseline. In [CI](recipes.md#reports-and-ci), `--ci --regress 5` fails a slowdown when the entire change interval exceeds 5%. A missing baseline or failed output check doesn’t pass either.
+
+</details>
 
 ## Performance comparison
 
-**How long does a customer wait for a sales report?** In our sample app, the median wait in Chromium fell from **416 ms to 82 ms**. The app used to read individual orders into JavaScript to calculate monthly totals. We moved that calculation into SQLite and checked every number on screen.
+These results measure **changes to the sample app**, not the effect of installing GG Benchmarking. The same sales report runs in a browser and three desktop apps. The CSV export tests a separate fix.
 
-These are **before and after the app changes**, not speedups from installing GG Benchmarking. We used 600,000 generated orders, 40 pairs per row and one Mac. Times are medians. [Run the benchmarks and see the uncertainty](benchmarks/README.md) · [Raw timings](benchmarks/results.json)
+We ran the old and new versions **40 times each** per row on one Mac, varying which went first in each pair. Times are medians in milliseconds (ms). “Less time” is the median saving across pairs. [How we timed each task and calculated the 95% intervals](benchmarks/README.md#results-and-uncertainty) · [Raw timings](benchmarks/results.json)
 
 ### Web apps (Chromium)
 
-| Click to rendered report | Before | After | Less time |
+| Click to report on screen | Before | After | Less time |
 | --- | ---: | ---: | ---: |
 | GG Benchmarking | 416 ms | 82 ms | 80% |
 | Playwright cross-check | 399 ms | 82 ms | 79% |
 
-Both tools read the same clock inside the app. These runs check whether the two tools see the same improvement, not which tool clicks faster.
+Playwright measured the same report in a separate run. Both tools used the clock inside the app and found about 80% less waiting. This compares the app before and after the fix, not the speed of the testing tools.
 
 ### Electron desktop apps
 
 | Task | Before | After | Less time |
 | --- | ---: | ---: | ---: |
-| Click to rendered report | 391 ms | 66 ms | 83% |
+| Click to report on screen | 391 ms | 66 ms | 83% |
 
 ### Tauri desktop apps
 
 | Task | Before | After | Less time |
 | --- | ---: | ---: | ---: |
-| Click to rendered report | 398 ms | 81 ms | 80% |
+| Click to report on screen | 398 ms | 81 ms | 80% |
 
 ### Electrobun desktop apps
 
 | Task | Before | After | Less time |
 | --- | ---: | ---: | ---: |
-| Click to rendered report | 399 ms | 80 ms | 80% |
+| Click to report on screen | 399 ms | 80 ms | 80% |
 
 ### HTTP API
 
@@ -41,7 +71,7 @@ Both tools read the same clock inside the app. These runs check whether the two 
 | --- | ---: | ---: | ---: |
 | Fetch the complete report locally | 383 ms | 55 ms | 86% |
 
-The same API serves all four apps. This isolates how much time the request takes without rendering. The desktop tests use the same page in different shells, not four independent optimizations.
+This is the time to get the report data from the local server, before the app draws the table. All four apps use this same server.
 
 ### Command-line export
 
@@ -49,9 +79,11 @@ The same API serves all four apps. This isolates how much time the request takes
 | --- | ---: | ---: | ---: |
 | Export 47,486 paid orders to CSV | 214 ms | 106 ms | 50% |
 
-For this separate fix, we wrote the file in 64 KiB chunks instead of one row at a time. Every export matched the expected file byte for byte.
+Writing rows in batches of about 64 KiB instead of one at a time cut the wait in half. Every file matched the expected export byte for byte.
 
-### Coding agent: from question to answer
+## Coding agent: from question to answer
+
+**Does the agent spend less time figuring out what’s slow?** In a small trial, Codex answered questions about cart prices and inventory exports in 20 seconds on average with GG Benchmarking, compared with 37 seconds without it.
 
 | Per question | Codex alone | Codex with GG Benchmarking | Difference |
 | --- | ---: | ---: | ---: |
@@ -59,21 +91,7 @@ For this separate fix, we wrote the file in 64 KiB chunks instead of one row at 
 | Tool calls | 3.25 | **2.00** | 1.25 fewer (38%) |
 | Tokens | 55,333 | **41,825** | 24% fewer |
 
-This small pilot measured agent effort, not app latency. It averaged eight Codex sessions, four with GG Benchmarking and four without. Codex checked cart prices and compared inventory exports. Tokens include input, cached input and output. Results vary by task and machine.
-
-## How it works
-
-You can ask in plain English:
-
-> Exporting my inventory takes too long. Find out why, speed it up, and show me how much time I’m saving. Make sure the file still contains the same data.
-
-Instead of writing a new timing script, your agent can use GG Benchmarking to:
-
-1. **Measure before editing.** Run the same export several times to see how long it usually takes.
-2. **Find what’s slow.** See where the export spends its time so the agent knows what to change.
-3. **Check the fix.** Repeat the export with the same data, compare the times and check that the output still matches.
-
-If the times vary too much to tell whether the fix helped, your agent can say so instead of calling one lucky run a win.
+These are averages from eight sessions, four with GG Benchmarking and four without. Tokens count the text the model processed and produced, including cached input. This trial measured the effort to answer questions, not whether Codex wrote faster code.
 
 ## Get started
 
